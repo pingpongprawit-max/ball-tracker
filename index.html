@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ball Process Tracker</title>
+<style>
+  :root {
+    --cc:    #1F4E79;
+    --cc-l:  #D6E4F0;
+    --bm:    #375623;
+    --bm-l:  #E2EFDA;
+    --fb:    #7B2C2C;
+    --fb-l:  #FDECEA;
+    --bg:    #F5F7FA;
+    --white: #FFFFFF;
+    --text:  #1A1A2E;
+    --muted: #6B7280;
+    --border:#D1D5DB;
+    --radius:12px;
+    --shadow:0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',Arial,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  /* Header */
+  .app-header {
+    background:linear-gradient(135deg,#1A1A2E 0%,#1F4E79 100%);
+    color:#fff; padding:18px 20px 14px; text-align:center;
+    box-shadow:0 3px 16px rgba(0,0,0,0.18);
+    position:sticky; top:0; z-index:100;
+  }
+  .app-header h1 { font-size:1.2rem; font-weight:700; letter-spacing:.5px; }
+  .app-header p  { font-size:.78rem; opacity:.7; margin-top:2px; }
+
+  /* Tabs */
+  .tab-bar {
+    display:flex; overflow-x:auto; background:#fff;
+    border-bottom:2px solid var(--border);
+    -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  }
+  .tab-bar::-webkit-scrollbar { display:none; }
+  .tab-btn {
+    flex:1; min-width:100px; padding:13px 10px; border:none; background:none;
+    font-size:.85rem; font-weight:600; cursor:pointer; white-space:nowrap;
+    color:var(--muted); border-bottom:3px solid transparent; transition:.2s;
+  }
+  .tab-btn.active-cc    { color:var(--cc); border-color:var(--cc); }
+  .tab-btn.active-bm    { color:var(--bm); border-color:var(--bm); }
+  .tab-btn.active-fb    { color:var(--fb); border-color:var(--fb); }
+  .tab-btn.active-sum   { color:#1A1A2E;   border-color:#1A1A2E; }
+
+  /* Content */
+  .tab-panel { display:none; padding:16px; max-width:700px; margin:0 auto; }
+  .tab-panel.active { display:block; }
+
+  /* Form card */
+  .form-card {
+    background:var(--white); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:20px; margin-bottom:20px;
+  }
+  .form-card h2 {
+    font-size:1rem; font-weight:700; margin-bottom:16px;
+    padding-bottom:10px; border-bottom:2px solid var(--border);
+  }
+  .h2-cc { color:var(--cc); border-color:var(--cc-l) !important; }
+  .h2-bm { color:var(--bm); border-color:var(--bm-l) !important; }
+  .h2-fb { color:var(--fb); border-color:var(--fb-l) !important; }
+
+  .form-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:12px;
+  }
+  .form-group { display:flex; flex-direction:column; gap:5px; }
+  .form-group.full { grid-column:1/-1; }
+  label { font-size:.78rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  input, select, textarea {
+    padding:10px 12px; border:1.5px solid var(--border); border-radius:8px;
+    font-size:.92rem; background:#fff; color:var(--text);
+    transition:.2s; outline:none; width:100%;
+    -webkit-appearance:none;
+  }
+  input:focus, select:focus, textarea:focus { border-color:var(--cc); box-shadow:0 0 0 3px rgba(31,78,121,.1); }
+  .bm input:focus, .bm select:focus { border-color:var(--bm); box-shadow:0 0 0 3px rgba(55,86,35,.1); }
+  .fb input:focus, .fb select:focus  { border-color:var(--fb); box-shadow:0 0 0 3px rgba(123,44,44,.1); }
+  textarea { min-height:70px; resize:vertical; }
+
+  .balance-box {
+    background:var(--cc-l); border-radius:8px; padding:12px 16px;
+    text-align:center; margin-top:4px;
+  }
+  .balance-box.bm { background:var(--bm-l); }
+  .balance-box.fb { background:var(--fb-l); }
+  .balance-label { font-size:.75rem; font-weight:600; color:var(--muted); text-transform:uppercase; }
+  .balance-num   { font-size:1.8rem; font-weight:800; margin-top:2px; }
+  .balance-num.cc { color:var(--cc); }
+  .balance-num.bm { color:var(--bm); }
+  .balance-num.fb { color:var(--fb); }
+
+  /* Submit button */
+  .btn-submit {
+    width:100%; padding:14px; border:none; border-radius:10px;
+    font-size:1rem; font-weight:700; color:#fff; cursor:pointer;
+    margin-top:16px; transition:.15s; letter-spacing:.3px;
+  }
+  .btn-cc { background:var(--cc); }
+  .btn-bm { background:var(--bm); }
+  .btn-fb { background:var(--fb); }
+  .btn-submit:active { transform:scale(.98); opacity:.9; }
+  .btn-submit:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* Toast */
+  #toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px);
+    background:#1A1A2E; color:#fff; padding:12px 24px; border-radius:50px;
+    font-size:.88rem; font-weight:600; z-index:999; transition:.3s;
+    box-shadow:0 4px 20px rgba(0,0,0,.25); white-space:nowrap;
+  }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+  #toast.error { background:#7B2C2C; }
+
+  /* Records table */
+  .records-card {
+    background:#fff; border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:16px; overflow:hidden;
+  }
+  .records-card h3 { font-size:.95rem; font-weight:700; margin-bottom:12px; }
+  .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; min-width:560px; }
+  th { background:#F1F5F9; padding:9px 10px; text-align:left; font-weight:700;
+       color:var(--muted); border-bottom:2px solid var(--border); font-size:.74rem;
+       text-transform:uppercase; letter-spacing:.3px; white-space:nowrap; }
+  td { padding:9px 10px; border-bottom:1px solid #F1F5F9; vertical-align:middle; }
+  tr:last-child td { border-bottom:none; }
+  .badge {
+    display:inline-block; padding:2px 9px; border-radius:20px;
+    font-size:.74rem; font-weight:700;
+  }
+  .badge-v  { background:#EBF3FB; color:var(--cc); }
+  .badge-x  { background:#FEF3C7; color:#92400E; }
+  .badge-vy { background:#E2EFDA; color:var(--bm); }
+  .badge-xy { background:#FDECEA; color:var(--fb); }
+  .del-btn {
+    background:none; border:none; color:#CBD5E1; cursor:pointer;
+    font-size:.85rem; padding:2px 6px; border-radius:4px; transition:.15s;
+  }
+  .del-btn:hover { background:#FDECEA; color:var(--fb); }
+  .empty-msg { text-align:center; color:var(--muted); padding:24px; font-size:.88rem; }
+
+  /* Summary */
+  .sum-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+  .sum-card {
+    background:#fff; border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:16px; text-align:center;
+  }
+  .sum-card .s-label { font-size:.72rem; font-weight:700; text-transform:uppercase;
+                        letter-spacing:.4px; color:var(--muted); }
+  .sum-card .s-val   { font-size:1.6rem; font-weight:800; margin-top:4px; }
+  .sum-card.cc .s-val { color:var(--cc); }
+  .sum-card.bm .s-val { color:var(--bm); }
+  .sum-card.fb .s-val { color:var(--fb); }
+  .export-btn {
+    width:100%; padding:13px; border:2px solid #1A1A2E; border-radius:10px;
+    background:#1A1A2E; color:#fff; font-size:.95rem; font-weight:700;
+    cursor:pointer; transition:.15s; letter-spacing:.3px; margin-bottom:10px;
+  }
+  .export-btn:hover { background:#fff; color:#1A1A2E; }
+
+  /* Setup modal */
+  .modal-overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:200;
+    align-items:center; justify-content:center; padding:16px;
+  }
+  .modal-overlay.show { display:flex; }
+  .modal {
+    background:#fff; border-radius:16px; padding:24px; width:100%; max-width:460px;
+    box-shadow:0 8px 40px rgba(0,0,0,.22);
+  }
+  .modal h2 { font-size:1.05rem; font-weight:700; margin-bottom:6px; color:var(--cc); }
+  .modal p  { font-size:.82rem; color:var(--muted); margin-bottom:14px; line-height:1.6; }
+  .modal code {
+    display:block; background:#F1F5F9; padding:8px 12px; border-radius:8px;
+    font-size:.8rem; word-break:break-all; margin:8px 0; color:#1A1A2E;
+    border-left:4px solid var(--cc);
+  }
+  .modal ol { padding-left:18px; font-size:.82rem; color:var(--text); line-height:2; }
+  .modal-footer { display:flex; gap:10px; margin-top:16px; }
+  .modal-btn {
+    flex:1; padding:11px; border-radius:8px; font-size:.9rem; font-weight:700;
+    cursor:pointer; border:none; transition:.15s;
+  }
+  .modal-btn.primary { background:var(--cc); color:#fff; }
+  .modal-btn.secondary { background:#F1F5F9; color:var(--text); }
+
+  /* Responsive */
+  @media(max-width:480px) {
+    .form-grid { grid-template-columns:1fr; }
+    .sum-grid  { grid-template-columns:1fr 1fr; }
+    .app-header h1 { font-size:1rem; }
+  }
+
+  /* Setup banner */
+  .setup-banner {
+    background:#FEF3C7; border:1.5px solid #F59E0B; border-radius:10px;
+    padding:12px 14px; margin-bottom:16px; font-size:.82rem;
+    display:flex; align-items:center; gap:10px; cursor:pointer;
+  }
+  .setup-banner span { flex:1; }
+  .setup-link { color:var(--cc); font-weight:700; text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>⚙️ Ball Process Tracker</h1>
+  <p>ระบบบันทึกข้อมูลการผลิต</p>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active-cc" onclick="switchTab('cc')">🔵 CC Glebar</button>
+  <button class="tab-btn" onclick="switchTab('bm')">🟢 Ball molded</button>
+  <button class="tab-btn" onclick="switchTab('fb')">🔴 Finished ball</button>
+  <button class="tab-btn" onclick="switchTab('sum')">📊 Summary</button>
+</div>
+
+<!-- ====== CC Glebar ====== -->
+<div id="tab-cc" class="tab-panel active">
+  <div class="setup-banner" onclick="openSetup()">
+    ⚠️ <span>ยังไม่ได้เชื่อม Google Sheets — <span class="setup-link">คลิกตั้งค่า</span></span>
+  </div>
+  <div class="form-card cc">
+    <h2 class="h2-cc">📝 บันทึกข้อมูล — CC Glebar</h2>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Received Date</label>
+        <input type="date" id="cc-date">
+      </div>
+      <div class="form-group">
+        <label>Time</label>
+        <input type="time" id="cc-time">
+      </div>
+      <div class="form-group">
+        <label>Ball Type</label>
+        <select id="cc-balltype">
+          <option value="">-- เลือก --</option>
+          <option>V</option><option>X</option>
+          <option>VY</option><option>XY</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Respond By</label>
+        <select id="cc-respond">
+          <option value="">-- เลือกชื่อ --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Qty In</label>
+        <input type="number" id="cc-qin" min="0" placeholder="0" oninput="calcBalance('cc')">
+      </div>
+      <div class="form-group">
+        <label>Qty Out</label>
+        <input type="number" id="cc-qout" min="0" placeholder="0" oninput="calcBalance('cc')">
+      </div>
+      <div class="form-group full">
+        <label>Balance (Qty In − Qty Out)</label>
+        <div class="balance-box">
+          <div class="balance-label">Balance</div>
+          <div class="balance-num cc" id="cc-balance">—</div>
+        </div>
+      </div>
+      <div class="form-group full">
+        <label>Remarks</label>
+        <textarea id="cc-remarks" placeholder="หมายเหตุ (ถ้ามี)"></textarea>
+      </div>
+    </div>
+    <button class="btn-submit btn-cc" onclick="submitEntry('cc')">✅ บันทึกข้อมูล CC Glebar</button>
+  </div>
+  <div class="records-card">
+    <h3>📋 รายการล่าสุด — CC Glebar</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>วันที่</th><th>เวลา</th><th>Type</th><th>Qty In</th><th>Qty Out</th><th>Balance</th><th>ผู้รับผิดชอบ</th><th></th></tr></thead>
+      <tbody id="cc-tbody"><tr><td colspan="8" class="empty-msg">ยังไม่มีข้อมูล</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ====== Ball molded ====== -->
+<div id="tab-bm" class="tab-panel">
+  <div class="setup-banner" onclick="openSetup()">
+    ⚠️ <span>ยังไม่ได้เชื่อม Google Sheets — <span class="setup-link">คลิกตั้งค่า</span></span>
+  </div>
+  <div class="form-card bm">
+    <h2 class="h2-bm">📝 บันทึกข้อมูล — Ball molded</h2>
+    <div class="form-grid">
+      <div class="form-group"><label>Received Date</label><input type="date" id="bm-date"></div>
+      <div class="form-group"><label>Time</label><input type="time" id="bm-time"></div>
+      <div class="form-group">
+        <label>Ball Type</label>
+        <select id="bm-balltype"><option value="">-- เลือก --</option>
+          <option>V</option><option>X</option><option>VY</option><option>XY</option></select>
+      </div>
+      <div class="form-group"><label>Respond By</label><select id="bm-respond"><option value="">-- เลือกชื่อ --</option></select></div>
+      <div class="form-group"><label>Qty In</label><input type="number" id="bm-qin" min="0" placeholder="0" oninput="calcBalance('bm')"></div>
+      <div class="form-group"><label>Qty Out</label><input type="number" id="bm-qout" min="0" placeholder="0" oninput="calcBalance('bm')"></div>
+      <div class="form-group full">
+        <label>Balance</label>
+        <div class="balance-box bm"><div class="balance-label">Balance</div>
+        <div class="balance-num bm" id="bm-balance">—</div></div>
+      </div>
+      <div class="form-group full"><label>Remarks</label><textarea id="bm-remarks" placeholder="หมายเหตุ (ถ้ามี)"></textarea></div>
+    </div>
+    <button class="btn-submit btn-bm" onclick="submitEntry('bm')">✅ บันทึกข้อมูล Ball molded</button>
+  </div>
+  <div class="records-card">
+    <h3>📋 รายการล่าสุด — Ball molded</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>วันที่</th><th>เวลา</th><th>Type</th><th>Qty In</th><th>Qty Out</th><th>Balance</th><th>ผู้รับผิดชอบ</th><th></th></tr></thead>
+      <tbody id="bm-tbody"><tr><td colspan="8" class="empty-msg">ยังไม่มีข้อมูล</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ====== Finished ball ====== -->
+<div id="tab-fb" class="tab-panel">
+  <div class="setup-banner" onclick="openSetup()">
+    ⚠️ <span>ยังไม่ได้เชื่อม Google Sheets — <span class="setup-link">คลิกตั้งค่า</span></span>
+  </div>
+  <div class="form-card fb">
+    <h2 class="h2-fb">📝 บันทึกข้อมูล — Finished ball</h2>
+    <div class="form-grid">
+      <div class="form-group"><label>Received Date</label><input type="date" id="fb-date"></div>
+      <div class="form-group"><label>Time</label><input type="time" id="fb-time"></div>
+      <div class="form-group">
+        <label>Ball Type</label>
+        <select id="fb-balltype"><option value="">-- เลือก --</option>
+          <option>V</option><option>X</option><option>VY</option><option>XY</option></select>
+      </div>
+      <div class="form-group"><label>Respond By</label><select id="fb-respond"><option value="">-- เลือกชื่อ --</option></select></div>
+      <div class="form-group"><label>Qty In</label><input type="number" id="fb-qin" min="0" placeholder="0" oninput="calcBalance('fb')"></div>
+      <div class="form-group"><label>Qty Out</label><input type="number" id="fb-qout" min="0" placeholder="0" oninput="calcBalance('fb')"></div>
+      <div class="form-group full">
+        <label>Balance</label>
+        <div class="balance-box fb"><div class="balance-label">Balance</div>
+        <div class="balance-num fb" id="fb-balance">—</div></div>
+      </div>
+      <div class="form-group full"><label>Remarks</label><textarea id="fb-remarks" placeholder="หมายเหตุ (ถ้ามี)"></textarea></div>
+    </div>
+    <button class="btn-submit btn-fb" onclick="submitEntry('fb')">✅ บันทึกข้อมูล Finished ball</button>
+  </div>
+  <div class="records-card">
+    <h3>📋 รายการล่าสุด — Finished ball</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>วันที่</th><th>เวลา</th><th>Type</th><th>Qty In</th><th>Qty Out</th><th>Balance</th><th>ผู้รับผิดชอบ</th><th></th></tr></thead>
+      <tbody id="fb-tbody"><tr><td colspan="8" class="empty-msg">ยังไม่มีข้อมูล</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ====== Summary ====== -->
+<div id="tab-sum" class="tab-panel">
+  <div class="sum-grid">
+    <div class="sum-card cc"><div class="s-label">CC Glebar<br>Qty In</div><div class="s-val" id="s-cc-in">0</div></div>
+    <div class="sum-card cc"><div class="s-label">CC Glebar<br>Qty Out</div><div class="s-val" id="s-cc-out">0</div></div>
+    <div class="sum-card cc"><div class="s-label">CC Glebar<br>Balance</div><div class="s-val" id="s-cc-bal">0</div></div>
+    <div class="sum-card bm"><div class="s-label">Ball molded<br>Qty In</div><div class="s-val" id="s-bm-in">0</div></div>
+    <div class="sum-card bm"><div class="s-label">Ball molded<br>Qty Out</div><div class="s-val" id="s-bm-out">0</div></div>
+    <div class="sum-card bm"><div class="s-label">Ball molded<br>Balance</div><div class="s-val" id="s-bm-bal">0</div></div>
+    <div class="sum-card fb"><div class="s-label">Finished ball<br>Qty In</div><div class="s-val" id="s-fb-in">0</div></div>
+    <div class="sum-card fb"><div class="s-label">Finished ball<br>Qty Out</div><div class="s-val" id="s-fb-out">0</div></div>
+    <div class="sum-card fb"><div class="s-label">Finished ball<br>Balance</div><div class="s-val" id="s-fb-bal">0</div></div>
+  </div>
+  <div class="records-card">
+    <h3>📤 Export ข้อมูล</h3>
+    <p style="font-size:.82rem;color:var(--muted);margin:8px 0 14px">ดาวน์โหลดข้อมูลทั้งหมดเป็นไฟล์ CSV</p>
+    <button class="export-btn" onclick="exportCSV('cc')">⬇️ Export CC Glebar (.csv)</button>
+    <button class="export-btn" onclick="exportCSV('bm')">⬇️ Export Ball molded (.csv)</button>
+    <button class="export-btn" onclick="exportCSV('fb')">⬇️ Export Finished ball (.csv)</button>
+  </div>
+</div>
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>🔗 เชื่อมต่อ Google Sheets</h2>
+    <p>ทำตามขั้นตอนนี้เพื่อให้ข้อมูลที่กรอกส่งไป Google Sheets โดยอัตโนมัติ</p>
+    <ol>
+      <li>เปิด Google Sheets แล้วสร้าง Sheet ชื่อ <b>CC Glebar</b>, <b>Ball molded</b>, <b>Finished ball</b></li>
+      <li>ไปที่เมนู <b>Extensions → Apps Script</b></li>
+      <li>วาง Code ด้านล่าง แล้วกด Deploy → New deployment → Web App</li>
+      <li>ตั้ง <b>"Who has access"</b> เป็น <b>Anyone</b> แล้วกด Deploy</li>
+      <li>คัดลอก URL ที่ได้ วางในช่อง Web App URL ด้านล่าง</li>
+    </ol>
+    <code>function doPost(e){
+  var d=JSON.parse(e.postData.contents);
+  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  var sh=ss.getSheetByName(d.process);
+  if(!sh)sh=ss.insertSheet(d.process);
+  sh.appendRow([d.date,d.time,d.balltype,d.qin,d.qout,d.balance,d.respond,d.remarks]);
+  return ContentService.createTextOutput("ok");
+}</code>
+    <div class="form-group" style="margin-top:12px">
+      <label>Web App URL</label>
+      <input type="url" id="sheets-url" placeholder="https://script.google.com/macros/s/...">
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn secondary" onclick="closeSetup()">ปิด</button>
+      <button class="modal-btn primary" onclick="saveUrl()">💾 บันทึก URL</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast">✅ บันทึกสำเร็จ!</div>
+
+<script>
+const NAMES = [
+  "Aisavarunya Mungkumpa","Niramol Mungkumpa","Ratsamee Polyiam",
+  "Thanakorn Sangkeaw","Chawalit Yotaphakdee","Nittaya Boontun",
+  "Suda Mattawong","Thitiporn Phinyojit","Lawan Punriboon",
+  "Phattarawadee Khumpang","Sunisa Putthavong","Vipagon Mipol",
+  "Nantiya Chukhunthod","Prapaporn Sooksuwan","Sunisa Wuekprakhon"
+];
+const PROC = { cc:"CC Glebar", bm:"Ball molded", fb:"Finished ball" };
+const BADGE = { V:"badge-v", X:"badge-x", VY:"badge-vy", XY:"badge-xy" };
+
+let records = { cc:[], bm:[], fb:[] };
+let sheetsUrl = localStorage.getItem("sheetsUrl") || "https://script.google.com/macros/s/AKfycbyrEXsT-WVrW4gK06DyEvoEgW4mY0ATFclnFeuZVYRsSyk_-Nu56bkzUURJvmVLPsbk9Q/exec";
+
+// Init
+window.onload = () => {
+  ["cc","bm","fb"].forEach(p => {
+    const sel = document.getElementById(p+"-respond");
+    NAMES.forEach(n => { const o=document.createElement("option"); o.textContent=n; sel.appendChild(o); });
+    const now = new Date();
+    document.getElementById(p+"-date").value = now.toISOString().slice(0,10);
+    document.getElementById(p+"-time").value = now.toTimeString().slice(0,5);
+    const saved = localStorage.getItem("records-"+p);
+    if(saved) { records[p] = JSON.parse(saved); renderTable(p); updateSummary(); }
+  });
+  document.getElementById("sheets-url").value = sheetsUrl;
+  document.querySelectorAll(".setup-banner").forEach(b=>b.style.display="none");
+  setActiveTab("cc");
+};
+
+function setActiveTab(id) {
+  document.querySelectorAll(".tab-btn").forEach((b,i)=>{
+    b.className = "tab-btn";
+    const ids=["cc","bm","fb","sum"];
+    if(ids[i]===id) b.classList.add("active-"+id);
+  });
+  document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+}
+function switchTab(id) { setActiveTab(id); if(id==="sum") updateSummary(); }
+
+function calcBalance(p) {
+  const qin  = parseFloat(document.getElementById(p+"-qin").value)  || 0;
+  const qout = parseFloat(document.getElementById(p+"-qout").value) || 0;
+  const el = document.getElementById(p+"-balance");
+  if(document.getElementById(p+"-qin").value === "" && document.getElementById(p+"-qout").value === "") {
+    el.textContent = "—"; return;
+  }
+  const bal = qin - qout;
+  el.textContent = bal.toLocaleString();
+}
+
+async function submitEntry(p) {
+  const date    = document.getElementById(p+"-date").value;
+  const time    = document.getElementById(p+"-time").value;
+  const bt      = document.getElementById(p+"-balltype").value;
+  const respond = document.getElementById(p+"-respond").value;
+  const qin     = document.getElementById(p+"-qin").value;
+  const qout    = document.getElementById(p+"-qout").value;
+  const remarks = document.getElementById(p+"-remarks").value;
+
+  if(!date||!bt||!respond||qin==="") { showToast("กรุณากรอกข้อมูลให้ครบ","error"); return; }
+
+  const balance = parseFloat(qin) - parseFloat(qout||0);
+  const entry   = { date, time, balltype:bt, qin:parseFloat(qin), qout:parseFloat(qout||0), balance, respond, remarks, process:PROC[p] };
+
+  const btn = document.querySelector(`#tab-${p} .btn-submit`);
+  btn.disabled = true; btn.textContent = "⏳ กำลังบันทึก...";
+
+  if(sheetsUrl) {
+    try {
+      await fetch(sheetsUrl, { method:"POST", body:JSON.stringify(entry), mode:"no-cors" });
+    } catch(e) { console.warn("Sheets error", e); }
+  }
+
+  records[p].unshift(entry);
+  localStorage.setItem("records-"+p, JSON.stringify(records[p].slice(0,200)));
+  renderTable(p);
+  updateSummary();
+  resetForm(p);
+  showToast("✅ บันทึกสำเร็จ!");
+  btn.disabled = false;
+  btn.textContent = "✅ บันทึกข้อมูล " + PROC[p];
+}
+
+function resetForm(p) {
+  ["balltype","respond","remarks"].forEach(f => document.getElementById(p+"-"+f).value = "");
+  ["qin","qout"].forEach(f => document.getElementById(p+"-"+f).value = "");
+  document.getElementById(p+"-balance").textContent = "—";
+  const now = new Date();
+  document.getElementById(p+"-time").value = now.toTimeString().slice(0,5);
+}
+
+function renderTable(p) {
+  const tbody = document.getElementById(p+"-tbody");
+  if(!records[p].length) { tbody.innerHTML=`<tr><td colspan="8" class="empty-msg">ยังไม่มีข้อมูล</td></tr>`; return; }
+  tbody.innerHTML = records[p].map((r,i)=>`
+    <tr>
+      <td>${r.date}</td><td>${r.time}</td>
+      <td><span class="badge ${BADGE[r.balltype]||''}">${r.balltype}</span></td>
+      <td>${r.qin.toLocaleString()}</td><td>${r.qout.toLocaleString()}</td>
+      <td><b>${r.balance.toLocaleString()}</b></td>
+      <td style="font-size:.75rem">${r.respond}</td>
+      <td><button class="del-btn" onclick="delEntry('${p}',${i})">✕</button></td>
+    </tr>`).join("");
+}
+
+function delEntry(p,i) {
+  if(!confirm("ลบรายการนี้?")) return;
+  records[p].splice(i,1);
+  localStorage.setItem("records-"+p, JSON.stringify(records[p]));
+  renderTable(p); updateSummary();
+}
+
+function updateSummary() {
+  ["cc","bm","fb"].forEach(p=>{
+    const tin  = records[p].reduce((a,r)=>a+r.qin,0);
+    const tout = records[p].reduce((a,r)=>a+r.qout,0);
+    document.getElementById("s-"+p+"-in").textContent  = tin.toLocaleString();
+    document.getElementById("s-"+p+"-out").textContent = tout.toLocaleString();
+    document.getElementById("s-"+p+"-bal").textContent = (tin-tout).toLocaleString();
+  });
+}
+
+function exportCSV(p) {
+  if(!records[p].length){ showToast("ไม่มีข้อมูลใน "+PROC[p],"error"); return; }
+  const hdr = "Date,Time,Ball Type,Qty In,Qty Out,Balance,Respond By,Remarks\n";
+  const rows = records[p].map(r=>[r.date,r.time,r.balltype,r.qin,r.qout,r.balance,`"${r.respond}"`,`"${r.remarks||""}"`].join(",")).join("\n");
+  const blob = new Blob(["\uFEFF"+hdr+rows],{type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`${PROC[p].replace(/ /g,"_")}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+function openSetup()  { document.getElementById("setupModal").classList.add("show"); }
+function closeSetup() { document.getElementById("setupModal").classList.remove("show"); }
+function saveUrl() {
+  const url = document.getElementById("sheets-url").value.trim();
+  if(!url){ showToast("กรุณากรอก URL","error"); return; }
+  sheetsUrl = url; localStorage.setItem("sheetsUrl", url);
+  document.querySelectorAll(".setup-banner").forEach(b=>b.style.display="none");
+  closeSetup(); showToast("✅ บันทึก URL สำเร็จ!");
+}
+
+let toastTimer;
+function showToast(msg, type="") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = type==="error"?"error":"";
+  t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"),2500);
+}
+</script>
+</body>
+</html>
